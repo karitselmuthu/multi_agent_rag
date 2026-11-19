@@ -1,0 +1,71 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Multi-Agent RAG (Lambda + Bedrock + DynamoDB)
+
+Parameters:
+  ModelId:
+    Type: String
+    Default: us.amazon.nova-lite-v1:0
+    Description: Bedrock model / inference profile ID (must be enabled in your account)
+  VectorBucket:
+    Type: String
+    Default: multi-agent-rag-vectors
+    Description: S3 Vectors bucket name; created by `python app/vectors.py <docs>` (ingest), not by this stack
+  VectorIndex: {Type: String, Default: docs}
+  TavilyApiKey: {Type: String, Default: "", NoEcho: true, Description: Optional; real web search (else Wikipedia)}
+  AzureTenantId: {Type: String, Default: ""}
+  AzureClientId: {Type: String, Default: ""}
+  AzureClientSecret: {Type: String, Default: "", NoEcho: true}
+  AzureSubscriptionId: {Type: String, Default: "", Description: Optional; enables the Azure agent}
+
+Resources:
+  MemoryTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: sid, AttributeType: S}]
+      KeySchema: [{AttributeName: sid, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: ttl, Enabled: true}
+
+  Api:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: build/  # produced by ./build.sh (Linux wheels, no Docker needed)
+      Handler: handler.handler
+      Runtime: python3.12
+      Timeout: 180  # up to 3 ReAct steps, each spawning MCP server subprocesses
+      MemorySize: 1024
+      Environment:
+        Variables:
+          MODEL_ID: !Ref ModelId
+          VECTOR_BUCKET: !Ref VectorBucket
+          VECTOR_INDEX: !Ref VectorIndex
+          TABLE: !Ref MemoryTable
+          TAVILY_API_KEY: !Ref TavilyApiKey
+          # ponytail: plain env vars; move secrets to Secrets Manager for prod
+          AZURE_TENANT_ID: !Ref AzureTenantId
+          AZURE_CLIENT_ID: !Ref AzureClientId
+          AZURE_CLIENT_SECRET: !Ref AzureClientSecret
+          AZURE_SUBSCRIPTION_ID: !Ref AzureSubscriptionId
+      FunctionUrlConfig:
+        AuthType: AWS_IAM  # callers must SigV4-sign; no public Bedrock spend
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref MemoryTable}
+        - Statement:
+            # Nova Lite via the us. cross-region profile (needs the profile ARN + the underlying model in every region it routes to)
+            # and Titan embeddings. Converse is covered by InvokeModel. ponytail: changing ModelId means updating these ARNs.
+            - Effect: Allow
+              Action: [bedrock:InvokeModel]
+              Resource:
+                - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-lite-v1:0"
+                - "arn:aws:bedrock:*::foundation-model/amazon.nova-lite-v1:0"
+                - !Sub "arn:aws:bedrock:${AWS::Region}::foundation-model/amazon.titan-embed-text-v2:0"
+            - {Effect: Allow, Action: [s3:ListAllMyBuckets, lambda:ListFunctions], Resource: "*"}
+            # read-only: ingest runs from your machine; GetVectors is needed to return metadata
+            - Effect: Allow
+              Action: [s3vectors:QueryVectors, s3vectors:GetVectors]
+              Resource: !Sub "arn:aws:s3vectors:${AWS::Region}:${AWS::AccountId}:bucket/${VectorBucket}/index/${VectorIndex}"
+
+Outputs:
+  Url:
+    Value: !GetAtt ApiUrl.FunctionUrl

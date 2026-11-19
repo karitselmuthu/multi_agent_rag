@@ -1,0 +1,11 @@
+.venv/
+build/
+.aws-sam/
+.idea/
+__pycache__/
+*.pyc
+.DS_Store
+docs/
+tests/_docs*/
+.env
+WhatsApp Image*
