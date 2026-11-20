@@ -109,5 +109,6 @@ def run_ingest(path):
 
 
 if __name__ == "__main__":
-    assert BUCKET, "set VECTOR_BUCKET"
+    if not BUCKET:
+        sys.exit("set VECTOR_BUCKET")
     print("stored", run_ingest(sys.argv[1]), "chunks")

@@ -44,7 +44,7 @@ def generate(path, n=20, out="eval_set.json"):
     import vectors
     pool = [(s, c) for s, t in vectors.ingest(path) for c in vectors.chunk(t) if len(c) > 300]  # skip tiny chunks
     cases = []
-    for s, c in random.Random(0).sample(pool, min(n, len(pool))):
+    for s, c in random.Random(0).sample(pool, min(n, len(pool))):  # nosec B311
         q = rag.llm("Write one specific question that can be answered only from the passage, without mentioning "
                     "'the passage' or 'the text'. Reply with the question only.", [rag.user(c)], 100).strip()
         cases.append({"question": q, "expected_source": s})
