@@ -9,8 +9,10 @@ import urllib.request
 
 
 def _http(url, data=None, headers=None):
+    if not url.startswith("https://"):
+        raise ValueError("only https URLs are allowed")
     req = urllib.request.Request(url, data=data, headers={"User-Agent": "multi-agent-rag/0.2", **(headers or {})})
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310
         return json.load(resp)
 
 

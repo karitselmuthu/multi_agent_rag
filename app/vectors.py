@@ -83,7 +83,7 @@ def ensure_index():
 
 def store(items):
     """items: [(source, chunk_text, embedding)]"""
-    vecs = [{"key": hashlib.sha1(f"{s}\0{t}".encode()).hexdigest()[:16], "data": {"float32": e},
+    vecs = [{"key": hashlib.sha1(f"{s}\0{t}".encode(), usedforsecurity=False).hexdigest()[:16], "data": {"float32": e},
              "metadata": {"source": s, "text": t}} for s, t, e in items]
     for i in range(0, len(vecs), 100):
         aws("s3vectors").put_vectors(vectorBucketName=BUCKET, indexName=INDEX, vectors=vecs[i:i + 100])
