@@ -1,5 +1,5 @@
 # Multi-Agent RAG on AWS
-[![Top language](https://img.shields.io/github/languages/top/karitselmuthu/multi_agent_rag?style=flat-square)](https://github.com/karitselmuthu/multi_agent_rag/languages)
+**Languages:** [![Python 99.0%](https://img.shields.io/badge/Python-99.0%25-3776AB?style=flat-square)](https://github.com/karitselmuthu/multi_agent_rag/languages) [![Shell 1.0%](https://img.shields.io/badge/Shell-1.0%25-4EAA25?style=flat-square)](https://github.com/karitselmuthu/multi_agent_rag/languages)
 
 query → aggregator (memory + ReAct planner) → MCP agents (local KB · web search · AWS · Azure) → Bedrock model → answer + sources
 
